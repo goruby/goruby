@@ -2970,6 +2970,31 @@ func TestCallExpressionParameterParsing(t *testing.T) {
 		expectedArgs  []string
 	}{
 		{
+			input:         "d w{}.o,\n w{}.o",
+			expectedIdent: "d",
+			expectedArgs:  []string{"w()\n{\n}.o()", "w()\n{\n}.o()"},
+		},
+		{
+			input:         "d w{}.o, w{}.o",
+			expectedIdent: "d",
+			expectedArgs:  []string{"w()\n{\n}.o()", "w()\n{\n}.o()"},
+		},
+		{
+			input:         "obj.add 1,\n 2,\n 3;",
+			expectedIdent: "add",
+			expectedArgs:  []string{"1", "2", "3"},
+		},
+		{
+			input:         "add 1,\n 2,\n 3;",
+			expectedIdent: "add",
+			expectedArgs:  []string{"1", "2", "3"},
+		},
+		{
+			input:         "add(1,\n 2,\n 3);",
+			expectedIdent: "add",
+			expectedArgs:  []string{"1", "2", "3"},
+		},
+		{
 			input:         "add();",
 			expectedIdent: "add",
 			expectedArgs:  []string{},
