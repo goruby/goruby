@@ -436,6 +436,12 @@ func (p *parser) parseExpression(precedence int) ast.Expression {
 		return nil
 	}
 	leftExp := prefix()
+	// A brace block on a bare method binds to that method, even inside
+	// an argument list. A do/end block can still belong to the outer call.
+	if _, ok := leftExp.(*ast.Identifier); ok && p.peekTokenIs(token.LBRACE) {
+		p.nextToken()
+		leftExp = p.parseCallBlock(leftExp)
+	}
 	for precedence < p.peekPrecedence() {
 		if leftExp == nil {
 			return nil // fail early and stop parsing
@@ -527,18 +533,23 @@ func (p *parser) parseRescueBlock() *ast.RescueBlock {
 	return block
 }
 
+// A comma continues the argument list across line breaks.
+func (p *parser) parseAfterComma() ast.Expression {
+	p.nextToken()
+	for p.currentTokenIs(token.NEWLINE) {
+		p.nextToken()
+	}
+	return p.parseExpression(precAssignment)
+}
+
 func (p *parser) parseExpressions(left ast.Expression) ast.Expression {
 	if p.trace {
 		defer un(trace(p, "parseExpressions"))
 	}
-	p.nextToken()
-	elements := []ast.Expression{left}
-	next := p.parseExpression(precAssignment)
-	elements = append(elements, next)
+	elements := []ast.Expression{left, p.parseAfterComma()}
 	for p.peekTokenIs(token.COMMA) {
-		p.consume(token.COMMA)
-		next = p.parseExpression(precAssignment)
-		elements = append(elements, next)
+		p.nextToken()
+		elements = append(elements, p.parseAfterComma())
 	}
 	return ast.ExpressionList(elements)
 }
@@ -1408,8 +1419,8 @@ func (p *parser) parseCallArguments(end ...token.Type) []ast.Expression {
 	list = append(list, p.parseExpression(precAssignment))
 
 	for p.peekTokenIs(token.COMMA) {
-		p.consume(token.COMMA)
-		list = append(list, p.parseExpression(precAssignment))
+		p.nextToken()
+		list = append(list, p.parseAfterComma())
 	}
 
 	if p.peekTokenOneOf(end...) {
